@@ -12,3 +12,6 @@ export const chatMessagesAtom = atomWithStorage<Record<string, MessageType[]>>('
  * Returns the same reference when no trim is needed, so React can bail out.
  */
 export const capMessages = (list: MessageType[]): MessageType[] => (list.length > MAX_STORED_MESSAGES ? list.slice(-MAX_STORED_MESSAGES) : list);
+
+/** The user agreed to download the on-device fallback model; asked once, then remembered. */
+export const localAiAllowedAtom = atomWithStorage('localAiAllowed', false);

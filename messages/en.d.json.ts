@@ -111,7 +111,12 @@ declare const messages: {
     "goEarnCoins": "Go earn coins",
     "clearChat": "Clear chat",
     "clearChatTitle": "Clear chat?",
-    "clearChatMessage": "This permanently deletes your conversation with {name}. It cannot be undone."
+    "clearChatMessage": "This permanently deletes your conversation with {name}. It cannot be undone.",
+    "localOfferTitle": "Our chat server is busy right now.",
+    "localOfferBody": "Download a small AI ({size}) so {name} can reply right on your device? Wi-Fi recommended.",
+    "localOfferAccept": "Download",
+    "localOfferLater": "Not now",
+    "localDownloading": "Downloading AI to your device… {percent}%"
   },
   "settings": {
     "title": "Settings",

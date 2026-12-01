@@ -23,7 +23,7 @@ export const DeletePetButton = ({ onDelete }: DeletePetButtonProps) => {
         <button
           type='button'
           onClick={() => setIsConfirming(false)}
-          className='h-10 px-3 rounded-xl bg-slate-200 dark:bg-slate-600 text-slate-700 dark:text-white text-sm font-bold flex items-center gap-2 hover:bg-slate-300 dark:hover:bg-slate-500 transition'
+          className='h-10 px-3 rounded-xl bg-track text-slate-700 dark:text-white text-sm font-bold flex items-center gap-2 transition'
         >
           <X size={16} /> Cancel
         </button>

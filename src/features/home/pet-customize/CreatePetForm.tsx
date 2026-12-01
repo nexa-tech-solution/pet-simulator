@@ -78,7 +78,7 @@ export const CreatePetForm = ({ setCurrentPet, setCustomPets, onCreateSuccess }:
 
   return (
     <div className='flex flex-col gap-3 pt-4'>
-      <p className='text-xs font-bold uppercase text-slate-400 flex items-center gap-1.5'>
+      <p className='text-xs font-bold uppercase text-muted flex items-center gap-1.5'>
         <Plus size={14} /> Create New Pet
       </p>
       <input
@@ -86,7 +86,7 @@ export const CreatePetForm = ({ setCurrentPet, setCustomPets, onCreateSuccess }:
         maxLength={MAX_PET_NAME_LENGTH}
         onChange={(event) => setName(event.target.value)}
         placeholder='New pet name'
-        className='w-full rounded-xl border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-800 px-3 py-2 text-sm font-semibold text-slate-800 dark:text-white outline-none focus:ring-2 focus:ring-indigo-400'
+        className='w-full rounded-xl border border-slate-200 bg-card px-3 py-2 text-sm font-semibold text-ink outline-none focus:ring-2 focus:ring-indigo-400'
       />
       <textarea
         value={personality}
@@ -94,7 +94,7 @@ export const CreatePetForm = ({ setCurrentPet, setCustomPets, onCreateSuccess }:
         onChange={(event) => setPersonality(event.target.value)}
         placeholder='Personality, e.g. brave, dramatic, loves snacks, talks like a tiny boss'
         rows={3}
-        className='w-full resize-none rounded-xl border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-800 px-3 py-2 text-sm font-semibold text-slate-800 dark:text-white outline-none focus:ring-2 focus:ring-indigo-400'
+        className='w-full resize-none rounded-xl border border-slate-200 bg-card px-3 py-2 text-sm font-semibold text-ink outline-none focus:ring-2 focus:ring-indigo-400'
       />
       <ImageControls
         imageUrl={imageUrl}
@@ -106,7 +106,7 @@ export const CreatePetForm = ({ setCurrentPet, setCustomPets, onCreateSuccess }:
       <button
         type='button'
         onClick={handleCreate}
-        className='h-10 w-fit px-3 rounded-xl bg-pink-500 text-white text-sm font-bold flex items-center gap-2 hover:bg-pink-600 transition'
+        className='h-10 w-fit px-3 rounded-xl bg-accent text-white text-sm font-bold flex items-center gap-2 transition'
       >
         <Plus size={16} /> Create Pet
       </button>

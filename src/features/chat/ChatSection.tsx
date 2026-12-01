@@ -1,15 +1,19 @@
 'use client';
 
 import { useTranslations } from 'next-intl';
-import { petChatService } from '@/services/geminiService';
-import { capMessages, chatMessagesAtom } from '@/store/chat.store';
+import { FALLBACK_TEXT, petChatService, ServerBusyError } from '@/services/geminiService';
+import { isLocalChatSupported, isLocalModelDownloaded, LOCAL_MODEL_SIZE_LABEL, sendLocalMessage } from '@/services/localChatService';
+import { capMessages, chatMessagesAtom, localAiAllowedAtom } from '@/store/chat.store';
+import { buildChatMessages, type ChatMessage } from '@/utils/helpers/chat-prompt.helper';
 import { currentPet, customPets, petProfiles, stats } from '@/store/pet.store';
 import { useAppRouter } from '@/hooks/useAppRouter';
 import { CHAT_COST, PETS } from '@/utils/constants/pet.constant';
 import { getCustomPetAsPet, getPetDisplayName, getPetProfile, isBuiltInPetId } from '@/utils/helpers/pet.helper';
 import { MessageType } from '@/utils/types/message.type';
 import Rive from '@rive-app/react-canvas';
-import { useAtom } from 'jotai';
+import { useAtom, useAtomValue, useSetAtom } from 'jotai';
+import { progress, trackAction } from '@/store/progress.store';
+import { levelFromXp } from '@/utils/helpers/progress.helper';
 import Lottie from 'lottie-react';
 import { Send, Trash2, X } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -27,12 +31,18 @@ export const ChatSection = () => {
   const [isSending, setIsSending] = useState(false);
   const [isConfirmOpen, setIsConfirmOpen] = useState(false);
   const [shake, setShake] = useState(false);
+  const [localAiAllowed, setLocalAiAllowed] = useAtom(localAiAllowedAtom);
+  // A reply waiting on the user's OK to download the on-device model.
+  const [localOffer, setLocalOffer] = useState<{ prompt: ChatMessage[]; show: (text: string) => void } | null>(null);
+  const [localProgress, setLocalProgress] = useState<number | null>(null);
 
   const [customPetsAtom] = useAtom(customPets);
   const [petProfilesAtom] = useAtom(petProfiles);
   const [statsAtom, setStatsAtom] = useAtom(stats);
 
   const [messagesMap, setMessagesMap] = useAtom(chatMessagesAtom);
+  const progressAtom = useAtomValue(progress);
+  const track = useSetAtom(trackAction);
 
   const messages = useMemo(() => messagesMap[currentPetAtom] || [], [messagesMap, currentPetAtom]);
   const isBuiltInPet = useMemo(() => isBuiltInPetId(currentPetAtom), [currentPetAtom]);
@@ -44,6 +54,37 @@ export const ChatSection = () => {
   const displayName = useMemo(() => getPetDisplayName(pet, petProfile), [pet, petProfile]);
   const customImageUrl = useMemo(() => (!isBuiltInPet && pet?.wakeup?.imageUrl ? pet.wakeup.imageUrl : ''), [isBuiltInPet, pet]);
   const canChat = useMemo(() => statsAtom.coins >= CHAT_COST, [statsAtom]);
+
+  const chargeChat = useCallback(() => {
+    // Floor at 0 — an unguarded subtraction is how the balance reached -35.
+    setStatsAtom((prev) => ({ ...prev, coins: Math.max(0, prev.coins - CHAT_COST) }));
+    track('chat');
+  }, [setStatsAtom, track]);
+
+  /** Server quota is gone: answer with the model running in the user's own browser. */
+  const replyOnDevice = useCallback(async (prompt: ChatMessage[], show: (text: string) => void) => {
+    setIsTyping(true);
+    setIsSending(true);
+    try {
+      const reply = await sendLocalMessage(
+        prompt,
+        (partial) => {
+          setIsTyping(false);
+          setLocalProgress(null);
+          show(partial);
+        },
+        (ratio) => setLocalProgress(ratio < 1 ? ratio : null),
+      );
+      show(reply || FALLBACK_TEXT);
+    } catch (error) {
+      console.error('On-device chat failed:', error);
+      show(FALLBACK_TEXT);
+    } finally {
+      setLocalProgress(null);
+      setIsTyping(false);
+      setIsSending(false);
+    }
+  }, []);
 
   const rejectChat = useCallback(() => {
     setShake(true);
@@ -90,8 +131,13 @@ export const ChatSection = () => {
           return { ...prev, [pet.id]: next };
         });
 
+      // Lets the pet react to how it is actually being cared for.
+      const context = `Your current state: hunger ${statsAtom.hunger}/100, happiness ${statsAtom.happiness}/100, energy ${statsAtom.energy}/100. Friendship level ${levelFromXp(progressAtom.xp)}. Your owner has visited ${progressAtom.streak.count} day(s) in a row.`;
+      const history = messagesMap[pet.id] || [];
+      // Not charged while the reply waits on the download prompt; accepting charges then.
+      let charge = true;
       try {
-        const response = await petChatService.sendMessage(pet, text, displayName, messagesMap[pet.id] || [], (partial) => {
+        const response = await petChatService.sendMessage(pet, text, displayName, history, context, (partial) => {
           // Text is on screen now, so the typing dots have done their job.
           setIsTyping(false);
           upsertPetMessage(partial);
@@ -100,19 +146,24 @@ export const ChatSection = () => {
         // Nothing streamed (request failed before the first token) — show the
         // fallback text the service returned.
         upsertPetMessage(response);
+      } catch (error) {
+        if (!(error instanceof ServerBusyError)) throw error;
+        const prompt = buildChatMessages({ petName: pet.name, displayName, personality: pet.personality, context, message: text, history });
+        if (!isLocalChatSupported()) upsertPetMessage(FALLBACK_TEXT);
+        else if (localAiAllowed || (await isLocalModelDownloaded())) await replyOnDevice(prompt, upsertPetMessage);
+        else {
+          charge = false;
+          setLocalOffer({ prompt, show: upsertPetMessage });
+        }
       } finally {
         setIsTyping(false);
         setIsSending(false);
-        setStatsAtom((prev) => ({
-          ...prev,
-          // Floor at 0 — an unguarded subtraction is how the balance reached -35.
-          coins: Math.max(0, prev.coins - CHAT_COST),
-        }));
+        if (charge) chargeChat();
       }
     },
     // messagesMap is read to send conversation history; without it here the
     // closure goes stale and the pet loses track of the conversation.
-    [displayName, pet, setStatsAtom, setMessagesMap, messagesMap, statsAtom.coins, rejectChat],
+    [displayName, pet, setMessagesMap, messagesMap, statsAtom, rejectChat, progressAtom, chargeChat, localAiAllowed, replyOnDevice],
   );
 
   // Seed the greeting lazily, per pet, only when that pet has no transcript.
@@ -176,7 +227,7 @@ export const ChatSection = () => {
       aria-label={t('clearChatTitle')}
     >
       <div
-        className='w-full max-w-sm bg-white dark:bg-slate-800 rounded-2xl p-6 shadow-2xl
+        className='w-full max-w-sm bg-card dark:bg-slate-800 rounded-2xl p-6 shadow-2xl
           animate-[slideUp_0.25s_cubic-bezier(0.16,1,0.3,1)] flex flex-col gap-4'
         onClick={(event) => event.stopPropagation()}
       >
@@ -185,7 +236,7 @@ export const ChatSection = () => {
             <Trash2 size={22} />
           </div>
           <div className='min-w-0'>
-            <h3 className='font-black text-lg text-slate-800 dark:text-white'>{t('clearChatTitle')}</h3>
+            <h3 className='font-black text-lg text-slate-800'>{t('clearChatTitle')}</h3>
             <p className='text-sm text-slate-500 dark:text-slate-400 mt-1'>{t('clearChatMessage', { name: displayName })}</p>
           </div>
         </div>
@@ -194,7 +245,7 @@ export const ChatSection = () => {
           <button
             type='button'
             onClick={() => setIsConfirmOpen(false)}
-            className='h-10 px-4 rounded-xl bg-slate-200 dark:bg-slate-600 text-slate-700 dark:text-white text-sm font-bold
+            className='h-10 px-4 rounded-xl bg-slate-200 dark:bg-slate-600 text-slate-700 text-sm font-bold
               flex items-center gap-2 hover:bg-slate-300 dark:hover:bg-slate-500 transition'
           >
             <X size={16} /> {tCommon('cancel')}
@@ -214,36 +265,26 @@ export const ChatSection = () => {
   );
 
   return (
-    <div
-      className='w-[90%] max-w-4xl self-center flex flex-col h-[60vh]
-      bg-white dark:bg-zinc-900
-      rounded-t-3xl shadow-xl overflow-hidden
-      border border-gray-100 dark:border-zinc-800  transition-colors duration-1500 '
-    >
+    <div className='clay mx-4 flex h-[62dvh] max-w-4xl flex-col self-stretch overflow-hidden p-0! md:mx-auto md:w-[calc(100%-2rem)]'>
       {/* Header */}
-      <div
-        className='p-4 flex items-center gap-4
-        bg-blue-100 dark:bg-zinc-800
-        border-b border-blue-300 dark:border-zinc-700
-        text-blue-800 dark:text-zinc-100'
-      >
+      <div className='flex items-center gap-3 border-b border-line bg-tint-sky p-3 text-ink'>
         {customImageUrl ? (
           // eslint-disable-next-line @next/next/no-img-element
-          <img src={customImageUrl} alt={displayName} className='w-12 h-12 rounded-full border-2 border-white shadow-sm object-cover' />
+          <img src={customImageUrl} alt={displayName} className='h-12 w-12 rounded-full border border-line bg-card object-cover' />
         ) : pet?.wakeup?.imageType === 'rive' ? (
           <Rive
             src={pet.wakeup.imageUrl}
             stateMachines={pet.wakeup.stateMachines}
-            className='w-12 h-12 rounded-full border-2 border-white shadow-sm'
+            className='h-12 w-12 rounded-full border border-line bg-card'
             key={currentPetAtom}
           />
         ) : (
-          <Lottie animationData={pet?.wakeup?.imageUrl} className='w-12 h-12 rounded-full border-2 border-white shadow-sm' />
+          <Lottie animationData={pet?.wakeup?.imageUrl} className='h-12 w-12 rounded-full border border-line bg-card' />
         )}
 
         <div className='flex-1 min-w-0'>
-          <h2 className='font-bold text-xl truncate'>{displayName}</h2>
-          <p className='text-xs opacity-80'>{isTyping ? t('thinking') : t('alwaysHappy')}</p>
+          <h2 className='truncate font-display text-xl font-bold leading-tight'>{displayName}</h2>
+          <p className='text-xs font-semibold opacity-75'>{isTyping ? t('thinking') : t('alwaysHappy')}</p>
         </div>
 
         <button
@@ -252,27 +293,19 @@ export const ChatSection = () => {
           disabled={isSending || messages.length === 0}
           title={t('clearChat')}
           aria-label={t('clearChat')}
-          className='w-10 h-10 rounded-full flex items-center justify-center shrink-0 shadow-sm
-            bg-white/70 dark:bg-white/10 hover:bg-red-500 hover:text-white dark:hover:bg-red-500
-            text-blue-700 dark:text-zinc-100
-            disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-white/70 disabled:hover:text-blue-700
-            transition active:scale-95'
+          className='clay-press flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-full border border-line bg-card text-ink transition-colors hover:bg-tint-accent disabled:cursor-not-allowed disabled:opacity-40'
         >
           <Trash2 size={18} />
         </button>
       </div>
 
       {/* Messages */}
-      <div ref={scrollRef} className='flex-1 overflow-y-auto p-4 space-y-4 bg-gray-50/50 dark:bg-zinc-950'>
+      <div ref={scrollRef} className='flex-1 space-y-3 overflow-y-auto bg-wall/60 p-4'>
         {messages.map((msg) => (
           <div key={msg.id} className={`flex ${msg.role === 'user' ? 'justify-end' : 'justify-start'}`}>
             <div
-              className={`max-w-[80%] p-4 rounded-2xl shadow-sm text-sm md:text-base
-              ${
-                msg.role === 'user'
-                  ? 'bg-blue-500 dark:bg-blue-600 text-white rounded-tr-none'
-                  : 'bg-white dark:bg-zinc-800 text-gray-800 dark:text-zinc-100 border border-gray-100 dark:border-zinc-700 rounded-tl-none'
-              }`}
+              className={`max-w-[80%] rounded-2xl border border-line px-4 py-2.5 text-[15px] font-semibold text-ink md:text-base
+              ${msg.role === 'user' ? 'rounded-br-md border-transparent bg-accent text-white' : 'rounded-bl-md bg-card'}`}
             >
               {msg.text}
             </div>
@@ -281,14 +314,54 @@ export const ChatSection = () => {
 
         {isTyping && (
           <div className='flex justify-start'>
-            <div className='bg-white dark:bg-zinc-800 p-4 rounded-2xl rounded-tl-none border border-gray-100 dark:border-zinc-700 shadow-sm flex gap-1'>
-              <span className='w-2 h-2 bg-gray-300 dark:bg-zinc-500 rounded-full animate-bounce' />
-              <span className='w-2 h-2 bg-gray-300 dark:bg-zinc-500 rounded-full animate-bounce delay-75' />
-              <span className='w-2 h-2 bg-gray-300 dark:bg-zinc-500 rounded-full animate-bounce delay-150' />
+            <div className='flex gap-1 rounded-2xl rounded-bl-md border border-line bg-card px-4 py-3'>
+              <span className='h-2 w-2 animate-bounce rounded-full bg-ink/50' />
+              <span className='h-2 w-2 animate-bounce rounded-full bg-ink/50 delay-75' />
+              <span className='h-2 w-2 animate-bounce rounded-full bg-ink/50 delay-150' />
             </div>
           </div>
         )}
       </div>
+
+      {localProgress !== null && (
+        <div className='mx-4 mb-2 rounded-xl bg-tint-sky px-4 py-2.5 text-xs font-bold text-ink' role='status'>
+          {t('localDownloading', { percent: Math.round(localProgress * 100) })}
+          <div className='mt-1.5 h-1.5 overflow-hidden rounded-full bg-track'>
+            <div className='h-full rounded-full bg-accent transition-[width]' style={{ width: `${localProgress * 100}%` }} />
+          </div>
+        </div>
+      )}
+
+      {localOffer && (
+        <div className='mx-4 mb-2 flex flex-col gap-2 rounded-xl border border-line bg-tint-sky px-4 py-3 text-ink' role='alert'>
+          <p className='text-sm font-extrabold'>{t('localOfferTitle')}</p>
+          <p className='text-xs font-semibold text-muted'>{t('localOfferBody', { size: LOCAL_MODEL_SIZE_LABEL, name: displayName })}</p>
+          <div className='flex justify-end gap-2'>
+            <button
+              type='button'
+              onClick={() => {
+                localOffer.show(FALLBACK_TEXT);
+                setLocalOffer(null);
+              }}
+              className='clay-press cursor-pointer rounded-full px-3 py-1.5 text-xs font-bold text-muted'
+            >
+              {t('localOfferLater')}
+            </button>
+            <button
+              type='button'
+              onClick={() => {
+                setLocalAiAllowed(true);
+                setLocalOffer(null);
+                chargeChat();
+                void replyOnDevice(localOffer.prompt, localOffer.show);
+              }}
+              className='btn-game cursor-pointer px-3.5 py-1.5 text-xs'
+            >
+              {t('localOfferAccept')}
+            </button>
+          </div>
+        </div>
+      )}
 
       {!canChat && (
         <div
@@ -304,7 +377,7 @@ export const ChatSection = () => {
             onClick={() => router.push('/')}
             className='mt-0.5 px-4 py-1.5 rounded-full text-xs font-semibold
               bg-yellow-400 hover:bg-yellow-500 dark:bg-yellow-600 dark:hover:bg-yellow-500
-              text-yellow-950 dark:text-white shadow-sm transition active:scale-95'
+              text-yellow-950 shadow-sm transition active:scale-95'
           >
             {t('goEarnCoins')} 🏠
           </button>
@@ -312,7 +385,7 @@ export const ChatSection = () => {
       )}
 
       {/* Input */}
-      <form onSubmit={handleSubmit} className='p-4 bg-white dark:bg-zinc-900 border-t border-gray-100 dark:border-zinc-800 flex gap-2 items-center'>
+      <form onSubmit={handleSubmit} className='flex items-center gap-2 border-t border-line p-3'>
         <input
           value={inputText}
           onChange={(e) => setInputText(e.target.value)}
@@ -323,18 +396,19 @@ export const ChatSection = () => {
               setTimeout(() => setShake(false), 400);
             }
           }}
-          className={`flex-1 min-w-0 px-4 py-3 rounded-full transition
+          aria-label={t('placeholder', { name: displayName })}
+          className={`min-w-0 flex-1 rounded-full border border-line bg-card px-4 py-2.5 font-semibold text-ink placeholder:text-muted focus:outline-none focus-visible:ring-4 focus-visible:ring-sky-300
     ${shake ? 'animate-[shake_0.4s]' : ''}
-    ${!canChat ? 'opacity-50 cursor-not-allowed' : 'focus:ring-2 focus:ring-blue-400'}
+    ${!canChat ? 'cursor-not-allowed opacity-50' : ''}
   `}
         />
         <button
           type='submit'
-          disabled={!canChat || !inputText.trim() || isSending}
-          className='bg-blue-500 hover:bg-blue-600 dark:bg-blue-600 dark:hover:bg-blue-500 disabled:opacity-50
-            text-white w-12 h-12 rounded-full flex items-center justify-center shadow-md transition flex-shrink-0'
+          disabled={!canChat || !inputText.trim() || isSending || !!localOffer}
+          aria-label='Send'
+          className='clay-press flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-full border border-line bg-[#2f8fc4] text-white disabled:cursor-not-allowed disabled:opacity-50 disabled:shadow-none'
         >
-          <Send size={20} />
+          <Send size={19} strokeWidth={2.5} />
         </button>
       </form>
 

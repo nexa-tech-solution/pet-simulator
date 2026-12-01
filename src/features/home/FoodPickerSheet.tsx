@@ -304,7 +304,7 @@ export const FoodPickerSheet = ({
           </button>
         </header>
 
-        <div className='mb-4 grid grid-cols-2 rounded-xl bg-slate-100 p-1' role='tablist' aria-label='Food category'>
+        <div className='mb-4 grid grid-cols-2 rounded-xl bg-wall p-1' role='tablist' aria-label='Food category'>
           {(['food', 'drink'] as const).map((category) => {
             const isActive = activeCategory === category;
             const count = foods.filter((food) => (food.category ?? 'food') === category).length;
@@ -317,7 +317,7 @@ export const FoodPickerSheet = ({
                 aria-selected={isActive}
                 onClick={() => setActiveCategory(category)}
                 className={`rounded-[10px] px-3 py-2 text-xs font-bold transition-all ${
-                  isActive ? 'bg-white text-indigo-600 shadow-[0_2px_7px_rgba(15,23,42,0.1)]' : 'text-slate-400 hover:text-slate-600'
+                  isActive ? 'bg-card text-accent shadow-[0_2px_7px_rgba(15,23,42,0.1)]' : 'text-muted hover:text-slate-600'
                 }`}
               >
                 {category === 'food' ? 'Food' : 'Drinks'} <span className='opacity-60'>({count})</span>
@@ -358,8 +358,8 @@ export const FoodPickerSheet = ({
                   !isUnlocked
                     ? `border-amber-300 bg-amber-50 text-amber-800 shadow-[0_5px_14px_rgba(180,83,9,0.12)] ${isBlockedByOtherUnlock ? 'cursor-not-allowed opacity-75' : 'hover:bg-amber-100'}`
                     : isSelected
-                      ? 'border-indigo-500 bg-indigo-50 text-indigo-600 shadow-none'
-                      : 'border-transparent bg-white text-slate-400 shadow-[0_5px_14px_rgba(15,23,42,0.06)] hover:bg-slate-100'
+                      ? 'border-accent bg-tint-accent text-accent shadow-none'
+                      : 'border-transparent bg-card text-muted shadow-[0_5px_14px_rgba(15,23,42,0.06)] hover:bg-slate-100'
                 }`}
               >
                 <span className='absolute inset-x-[9%] bottom-[17%] top-[7%]'>

@@ -5,9 +5,9 @@ import React from 'react';
 
 const MantineProvider = ({ children }: { children: React.ReactNode }) => {
   const theme = createTheme({
-    fontFamily: 'Noto Sans, sans-serif',
+    fontFamily: 'var(--font-baloo), sans-serif',
     headings: {
-      fontFamily: 'Noto Sans, sans-serif',
+      fontFamily: 'var(--font-baloo), sans-serif',
     },
   });
 

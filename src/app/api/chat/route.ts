@@ -1,23 +1,13 @@
 import {
   LLM_PROVIDERS,
-  MAX_HISTORY_MESSAGES,
   RATE_LIMIT_COOLDOWN_MS,
   STREAM_RECOVERY_TEXT,
   TIME_TO_FIRST_TOKEN_MS,
   type LLMProvider,
 } from '@/utils/constants/llm.constant';
-import { SYSTEM_PROMPT } from '@/utils/constants/pet.constant';
+import { buildChatMessages, type ChatMessage, type ChatPromptInput } from '@/utils/helpers/chat-prompt.helper';
 
-type ChatRole = 'system' | 'user' | 'assistant';
-type ChatMessage = { role: ChatRole; content: string };
-
-type ChatRequestBody = {
-  petName?: string;
-  displayName?: string;
-  personality?: string;
-  message?: string;
-  history?: { role: 'user' | 'pet'; text: string }[];
-};
+type ChatRequestBody = Partial<ChatPromptInput>;
 
 /** model key -> timestamp until which it is skipped after a 429. */
 const cooldownUntil = new Map<string, number>();
@@ -212,17 +202,7 @@ export async function POST(request: Request) {
   const message = body.message?.trim();
   if (!message) return Response.json({ error: 'message is required' }, { status: 400 });
 
-  const petName = body.petName ?? 'Pet';
-  const displayName = body.displayName ?? petName;
-  const nameInstruction = displayName !== petName ? `Your current name is ${displayName}. The user renamed you from ${petName}.` : '';
-
-  const messages: ChatMessage[] = [
-    { role: 'system', content: [body.personality, nameInstruction, SYSTEM_PROMPT].filter(Boolean).join('\n') },
-    ...(body.history ?? [])
-      .slice(-MAX_HISTORY_MESSAGES)
-      .map<ChatMessage>((m) => ({ role: m.role === 'pet' ? 'assistant' : 'user', content: m.text })),
-    { role: 'user', content: message },
-  ];
+  const messages = buildChatMessages({ ...body, message });
 
   const startedAt = Date.now();
   const attempts: string[] = [];

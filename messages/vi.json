@@ -108,7 +108,12 @@
     "goEarnCoins": "Đi kiếm xu",
     "clearChat": "Xóa trò chuyện",
     "clearChatTitle": "Xóa trò chuyện?",
-    "clearChatMessage": "Thao tác này sẽ xóa vĩnh viễn cuộc trò chuyện với {name} và không thể hoàn tác."
+    "clearChatMessage": "Thao tác này sẽ xóa vĩnh viễn cuộc trò chuyện với {name} và không thể hoàn tác.",
+    "localOfferTitle": "Máy chủ chat đang bận.",
+    "localOfferBody": "Tải một AI nhỏ ({size}) để {name} trả lời ngay trên máy của bạn? Nên dùng Wi-Fi.",
+    "localOfferAccept": "Tải về",
+    "localOfferLater": "Để sau",
+    "localDownloading": "Đang tải AI vào máy… {percent}%"
   },
   "settings": {
     "title": "Cài đặt",

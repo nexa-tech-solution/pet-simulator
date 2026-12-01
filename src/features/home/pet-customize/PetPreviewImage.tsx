@@ -35,5 +35,5 @@ export const PetPreviewImage = ({ selectedPet, displayName, isBuiltInPet, draftI
     return <Image src={previewImage.imageUrl} alt={displayName} className='w-full h-full object-contain p-1' />;
   }
 
-  return <span className='text-2xl font-black text-slate-300 dark:text-slate-500'>{displayName.slice(0, 1).toUpperCase()}</span>;
+  return <span className='text-2xl font-black text-slate-300 dark:text-muted'>{displayName.slice(0, 1).toUpperCase()}</span>;
 };

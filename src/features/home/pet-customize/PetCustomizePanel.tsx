@@ -25,9 +25,9 @@ export const PetCustomizePanel = ({ onCreateSuccess }: PetCustomizePanelProps) =
   }, [currentPetAtom, customPetsAtom]);
 
   return (
-    <div className='bg-slate-50 dark:bg-slate-700/50 rounded-2xl border border-slate-100 dark:border-slate-700 p-4'>
-      <h3 className='font-bold text-slate-800 dark:text-white mb-3 flex items-center gap-2'>
-        <Camera size={18} className='text-pink-500' /> Customize Pet
+    <div className='rounded-2xl bg-wall p-4'>
+      <h3 className='font-bold text-ink mb-3 flex items-center gap-2'>
+        <Camera size={18} className='text-accent' /> Customize Pet
       </h3>
 
       {selectedPet && <SelectedPetEditor key={currentPetAtom} petId={currentPetAtom} selectedPet={selectedPet} />}

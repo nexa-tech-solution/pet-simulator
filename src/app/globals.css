@@ -1,9 +1,120 @@
-@import url('https://api.fontshare.com/v2/css?f[]=satoshi@1&display=swap');
-@import url('https://fonts.googleapis.com/css2?family=Noto+Sans:opsz,wght@8..144,300;400;500;600;700&display=swap');
-
+/* Mantine sits between base and utilities so Tailwind classes win over its element resets. */
+@layer theme, base, mantine, components, utilities;
 @import 'tailwindcss';
 
 @custom-variant dark (&:where(.dark, .dark *));
+
+/*
+ * Soft Clay theme. Surfaces read from variables so dark mode and the sleeping pet
+ * (data-sleep on <html>) restyle every component without per-class dark: variants.
+ */
+:root {
+  --wall: #dceffd;
+  --floor: #c3e2f8;
+  --card: #fbfdff;
+  --ink: #23344d;
+  --muted: #5a6d84;
+  --track: #e3eef7;
+  --shadow: rgba(50, 110, 170, 0.18);
+  --hi: #ffffff;
+  --tint-accent: #dcf0ff;
+  --tint-pink: #ffe0ec;
+  --tint-lilac: #ebe4ff;
+  --tint-sky: #dff1fb;
+  --tint-mint: #d9f2e6;
+  --tint-butter: #fff1c9;
+  --line: rgba(35, 52, 77, 0.12);
+}
+.dark,
+[data-sleep='true'] {
+  --wall: #1a2438;
+  --floor: #141c2c;
+  --card: #26324a;
+  --ink: #eef4fb;
+  --muted: #a9b9cc;
+  --track: #1a2438;
+  --shadow: rgba(0, 0, 0, 0.35);
+  --hi: rgba(255, 255, 255, 0.06);
+  --tint-accent: rgba(47, 143, 196, 0.25);
+  --tint-pink: rgba(224, 69, 123, 0.22);
+  --tint-lilac: rgba(138, 111, 240, 0.25);
+  --tint-sky: rgba(47, 143, 196, 0.25);
+  --tint-mint: rgba(63, 174, 138, 0.25);
+  --tint-butter: rgba(255, 214, 107, 0.2);
+  --line: rgba(255, 255, 255, 0.14);
+}
+
+@theme inline {
+  --font-display: var(--font-baloo), ui-rounded, sans-serif;
+  --font-body: var(--font-baloo), ui-rounded, sans-serif;
+  --color-wall: var(--wall);
+  --color-floor: var(--floor);
+  --color-card: var(--card);
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-track: var(--track);
+  --color-tint-accent: var(--tint-accent);
+  --color-tint-pink: var(--tint-pink);
+  --color-tint-lilac: var(--tint-lilac);
+  --color-tint-sky: var(--tint-sky);
+  --color-tint-mint: var(--tint-mint);
+  --color-tint-butter: var(--tint-butter);
+  --color-line: var(--line);
+  --color-accent: #2584c6;
+}
+
+@layer components {
+  /* A soft clay slab: drop shadow plus a lit top edge and a shaded bottom edge. */
+  .clay {
+    background: var(--card);
+    border-radius: 24px;
+    box-shadow:
+      0 10px 24px var(--shadow),
+      inset 0 -5px 0 rgba(0, 0, 0, 0.05),
+      inset 0 3px 0 var(--hi);
+    color: var(--ink);
+  }
+  /* Chunky game button: a thick darker bottom lip that squashes when pressed. Colour via --btn / --btn-lip. */
+  .btn-game {
+    --btn: var(--color-accent);
+    --btn-lip: color-mix(in srgb, var(--btn) 70%, black);
+    background: linear-gradient(to bottom, color-mix(in srgb, var(--btn) 82%, white), var(--btn));
+    border-radius: 18px;
+    box-shadow:
+      0 5px 0 var(--btn-lip),
+      0 9px 14px var(--shadow),
+      inset 0 2px 0 rgba(255, 255, 255, 0.45);
+    color: #fff;
+    font-weight: 800;
+    text-shadow: 0 2px 0 var(--btn-lip);
+    transition: transform 90ms ease, box-shadow 90ms ease;
+  }
+  .btn-game:not(:disabled):active {
+    transform: translateY(4px);
+    box-shadow:
+      0 1px 0 var(--btn-lip),
+      0 3px 6px var(--shadow),
+      inset 0 2px 0 rgba(255, 255, 255, 0.45);
+  }
+  /* Big titles with a soft white outline and drop, like game headers. */
+  .title-game {
+    color: var(--ink);
+    paint-order: stroke fill;
+    -webkit-text-stroke: 6px var(--card);
+    text-shadow: 0 4px 0 var(--shadow);
+  }
+  .clay-press {
+    transition: transform 120ms ease;
+  }
+  .clay-press:not(:disabled):active {
+    transform: translateY(2px) scale(0.98);
+  }
+}
+
+/* Space the fixed nav takes: a bottom bar on phones, a side rail from md up. */
+:root {
+  --nav-bottom-space: calc(118px + var(--safe-area-bottom));
+}
 
 /* :root {
   --background: #ffffff;
@@ -30,10 +141,9 @@
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
-  /* font-family: 'Satoshi', sans-serif; */
-  font-family: 'Noto Sans', sans-serif;
+  background: var(--wall);
+  color: var(--ink);
+  font-family: var(--font-baloo), ui-rounded, sans-serif;
 }
 
 /* ===============================
@@ -204,3 +314,27 @@ body {
   }
 }
 
+
+/* Game card art: a slow push-in and drift, like a looping GIF. */
+@keyframes art-breathe {
+  0%, 100% { transform: scale(1.02) translate(0, 0) }
+  50% { transform: scale(1.09) translate(-1.5%, -2%) }
+}
+
+
+/* Slim scrollbars. Chrome/Safari use the ::-webkit pseudo only while scrollbar-width is unset, so it is Firefox-only. */
+::-webkit-scrollbar { width: 5px; height: 5px; }
+/* Inset from the ends so the thumb never pokes out past a sheet's rounded corners. */
+::-webkit-scrollbar-track { background: transparent; margin-block: 22px; }
+::-webkit-scrollbar-thumb { background: rgba(90, 109, 132, 0.35); border-radius: 999px; }
+@supports not selector(::-webkit-scrollbar) {
+  * { scrollbar-width: thin; scrollbar-color: rgba(90, 109, 132, 0.35) transparent; }
+}
+
+/* Whack-a-Mouse: the mallet winds back, smacks down, then settles. */
+@keyframes hammer-swing {
+  0% { transform: rotate(-35deg) }
+  45% { transform: rotate(25deg) }
+  70% { transform: rotate(15deg); opacity: 1 }
+  100% { transform: rotate(-10deg); opacity: 0 }
+}

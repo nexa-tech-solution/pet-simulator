@@ -19,7 +19,7 @@ import { RewardAdModal } from './RewardAdModal';
  *
  * The ad itself still needs the native shell; in a browser a tap reports "no ad" instead.
  *
- * Floats on the left edge, mirroring ActionButtonSection on the right. It self-positions the
+ * Floats on the left edge of the home room. It self-positions the
  * same way that section does, so the page just drops it in as a sibling. Living outside the
  * header is also what gives the `+coin` badge room to overhang without hitting anything.
  */

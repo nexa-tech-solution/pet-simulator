@@ -30,7 +30,8 @@ export const AppChangeModeButton = () => {
         e.stopPropagation();
         handleToggle();
       }}
-      className={`relative cursor-pointer w-16 h-9 rounded-full p-1 transition-all duration-500 shadow-inner ${lightMode ? 'bg-sky-200' : 'bg-slate-800'}`}
+      aria-label={lightMode ? 'Switch to dark mode' : 'Switch to light mode'}
+      className={`relative h-10 w-[68px] cursor-pointer rounded-full border border-line p-[3px] transition-colors duration-500 ${lightMode ? 'bg-tint-sky' : 'bg-indigo-950'}`}
     >
       {/* Background Icons */}
       <div className='absolute inset-0 flex justify-between items-center px-2 opacity-50'>
@@ -44,7 +45,7 @@ export const AppChangeModeButton = () => {
 
       {/* Moving Knob */}
       <div
-        className={`relative w-7 h-7 rounded-full shadow-md transition-all duration-500 cubic-bezier(0.4, 0.0, 0.2, 1) flex items-center justify-center z-10 ${lightMode ? 'translate-x-0 bg-white text-orange-400' : 'translate-x-7 bg-slate-700 text-yellow-300'}`}
+        className={`relative z-10 flex h-[30px] w-[30px] items-center justify-center rounded-full border border-line transition-transform duration-500 ${lightMode ? 'translate-x-0 bg-amber-300 text-ink' : 'translate-x-7 bg-slate-600 text-yellow-300'}`}
       >
         {lightMode ? <Sun size={14} fill='currentColor' /> : <Moon size={14} fill='currentColor' />}
       </div>

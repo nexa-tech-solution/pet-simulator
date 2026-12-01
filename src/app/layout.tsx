@@ -1,12 +1,14 @@
 import AppMetaDataProvider from '@/providers/AppMetaDataProvider';
 import { ProgressBarProvider } from '@/providers/ProgressBarProvider';
 import { Viewport } from 'next';
-import { Geist, Geist_Mono } from 'next/font/google';
+import { Baloo_2, Geist_Mono } from 'next/font/google';
 import './globals.css';
 
-const geistSans = Geist({
-  variable: '--font-geist-sans',
-  subsets: ['latin'],
+// Baloo 2: round and friendly, with Vietnamese glyphs.
+const baloo = Baloo_2({
+  variable: '--font-baloo',
+  subsets: ['latin', 'vietnamese'],
+  weight: ['500', '600', '700', '800'],
 });
 
 const geistMono = Geist_Mono({
@@ -38,7 +40,7 @@ export default function RootLayout({
 }>) {
   return (
     <html lang='en' className='dark group' data-locator-target='vscode'>
-      <body className={`${geistSans.variable} ${geistMono.variable} antialiased`}>
+      <body className={`${baloo.variable} ${geistMono.variable} antialiased`}>
         <AppMetaDataProvider />
         <ProgressBarProvider>{children}</ProgressBarProvider>
       </body>

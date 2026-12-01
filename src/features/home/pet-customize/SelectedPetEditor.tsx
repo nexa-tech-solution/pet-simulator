@@ -139,20 +139,20 @@ export const SelectedPetEditor = ({ petId, selectedPet }: SelectedPetEditorProps
   };
 
   return (
-    <div className='flex flex-col gap-4 border-b border-slate-200 dark:border-slate-600 pb-4'>
+    <div className='flex flex-col gap-4 border-b border-slate-200 pb-4'>
       <div className='flex items-center gap-3'>
-        <div className='w-[72px] h-[72px] rounded-2xl overflow-hidden bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-600 flex items-center justify-center shrink-0'>
+        <div className='w-[72px] h-[72px] rounded-2xl overflow-hidden bg-card border border-slate-200 flex items-center justify-center shrink-0'>
           <PetPreviewImage selectedPet={selectedPet} displayName={displayName} isBuiltInPet={isBuiltInPet} draftImageUrl={draftImageUrl} />
         </div>
 
         <div className='min-w-0'>
-          <p className='text-sm font-bold text-slate-800 dark:text-white truncate'>{displayName}</p>
-          <p className='text-xs text-slate-500 dark:text-slate-300'>{isBuiltInPet ? 'Built-in pet: name only' : 'Custom pet: name and image'}</p>
+          <p className='text-sm font-bold text-ink truncate'>{displayName}</p>
+          <p className='text-xs text-muted'>{isBuiltInPet ? 'Built-in pet: name only' : 'Custom pet: name and image'}</p>
         </div>
       </div>
 
       <label className='flex flex-col gap-2'>
-        <span className='text-xs font-bold uppercase text-slate-400 flex items-center gap-1.5'>
+        <span className='text-xs font-bold uppercase text-muted flex items-center gap-1.5'>
           <UserRound size={14} /> Name
         </span>
         <input
@@ -163,7 +163,7 @@ export const SelectedPetEditor = ({ petId, selectedPet }: SelectedPetEditorProps
             setSavedText('');
           }}
           placeholder={selectedPet.name}
-          className='w-full rounded-xl border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-800 px-3 py-2 text-sm font-semibold text-slate-800 dark:text-white outline-none focus:ring-2 focus:ring-indigo-400'
+          className='w-full rounded-xl border border-slate-200 bg-card px-3 py-2 text-sm font-semibold text-ink outline-none focus:ring-2 focus:ring-indigo-400'
         />
       </label>
 
@@ -181,14 +181,14 @@ export const SelectedPetEditor = ({ petId, selectedPet }: SelectedPetEditorProps
         <button
           type='button'
           onClick={handleSave}
-          className='h-10 px-3 rounded-xl bg-indigo-500 text-white text-sm font-bold flex items-center gap-2 hover:bg-indigo-600 transition'
+          className='h-10 px-3 rounded-xl bg-accent text-white text-sm font-bold flex items-center gap-2 transition'
         >
           <Save size={16} /> Save
         </button>
         <button
           type='button'
           onClick={handleReset}
-          className='h-10 px-3 rounded-xl bg-slate-200 dark:bg-slate-600 text-slate-700 dark:text-white text-sm font-bold flex items-center gap-2 hover:bg-slate-300 dark:hover:bg-slate-500 transition'
+          className='h-10 px-3 rounded-xl bg-track text-slate-700 dark:text-white text-sm font-bold flex items-center gap-2 transition'
         >
           <RotateCcw size={16} /> Reset
         </button>

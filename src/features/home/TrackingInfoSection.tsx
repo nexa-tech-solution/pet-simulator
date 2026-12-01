@@ -2,26 +2,16 @@
 
 import { AppProgressBar } from '@/components/app-progress-bar/AppProgressBar';
 import { stats } from '@/store/pet.store';
-import { Stack } from '@mantine/core';
-import { useAtom } from 'jotai';
-import { Heart, Utensils, Zap } from 'lucide-react';
+import { useAtomValue } from 'jotai';
 
 export const TrackingInfoSection = () => {
-  // STORE
-  const [statsAtom] = useAtom(stats);
+  const { hunger, happiness, energy } = useAtomValue(stats);
 
   return (
-    <Stack className='px-4 pb-4'>
-      {/* max width clamp */}
-      <div className='w-full max-w-360 mx-auto'>
-        <div className='bg-white/30 dark:bg-slate-900/40 backdrop-blur-xl p-5 rounded-3xl shadow-lg border border-white/40 dark:border-white/10 animate-[fadeIn_0.5s]'>
-          <div className='flex flex-col md:flex-row gap-4'>
-            <AppProgressBar value={statsAtom?.hunger || 0} max={100} color='text-orange-500' icon={Utensils} label='Hunger' />
-            <AppProgressBar value={statsAtom?.happiness || 0} max={100} color='text-pink-500' icon={Heart} label='Happiness' />
-            <AppProgressBar value={statsAtom?.energy || 0} max={100} color='text-yellow-500' icon={Zap} label='Energy' />
-          </div>
-        </div>
-      </div>
-    </Stack>
+    <section aria-label='Pet needs' className='clay grid grid-cols-3 gap-3 px-4 py-3.5 sm:gap-6 sm:px-6'>
+      <AppProgressBar value={hunger || 0} max={100} color='bg-[#48a9e6]' label='Hunger' />
+      <AppProgressBar value={happiness || 0} max={100} color='bg-[#ff7fa8]' label='Happy' />
+      <AppProgressBar value={energy || 0} max={100} color='bg-[#ffc94d]' label='Energy' />
+    </section>
   );
 };

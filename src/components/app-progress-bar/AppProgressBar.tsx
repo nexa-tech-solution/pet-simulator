@@ -1,34 +1,33 @@
 type AppProgressBarProps = {
   value: number;
   max: number;
+  /** Fill colour of the bar, e.g. `bg-[#ff8a65]`. */
   color: string;
-  icon: React.ElementType;
   label: string;
 };
 
-export const AppProgressBar = ({ value, max, color, icon: Icon, label }: AppProgressBarProps) => {
+export const AppProgressBar = ({ value, max, color, label }: AppProgressBarProps) => {
   const percentage = Math.max(0, Math.min(100, (value / max) * 100));
 
-  // Dynamic color based on percentage
-  let barColor = 'bg-green-500';
-  if (percentage < 30) barColor = 'bg-red-500';
-  else if (percentage < 60) barColor = 'bg-yellow-400';
-
   return (
-    <div className='flex flex-col gap-1 w-full group'>
-      <div className='flex justify-between text-xs font-bold text-gray-600 dark:text-gray-300 group-data-[sleep=true]:text-gray-300 px-1 uppercase tracking-wider drop-shadow-sm'>
-        <span className='flex items-center gap-1.5'>
-          <Icon size={12} className={color} /> {label}
-        </span>
-        <span className='font-mono'>{Math.round(percentage)}%</span>
+    <div className='flex min-w-0 flex-col gap-1.5'>
+      <div className='flex justify-between gap-1 text-sm font-bold'>
+        <span className='truncate'>{label}</span>
+        <span className='tabular-nums'>{Math.round(percentage)}%</span>
       </div>
-      <div className='h-5 w-full bg-black/5 dark:bg-white/10 rounded-full p-1 backdrop-blur-sm border border-white/20 dark:border-white/5 shadow-inner'>
+      <div
+        role='progressbar'
+        aria-label={label}
+        aria-valuenow={Math.round(percentage)}
+        aria-valuemin={0}
+        aria-valuemax={100}
+        className='h-3 overflow-hidden rounded-full bg-track shadow-[inset_0_2px_3px_var(--shadow)]'
+      >
+        {/* Below 30% the bar turns red whatever the stat, so a need is never missed. */}
         <div
-          className={`h-full rounded-full transition-all duration-700 ease-out shadow-sm relative overflow-hidden ${barColor}`}
+          className={`h-full rounded-full transition-[width] duration-700 ${percentage < 30 ? 'bg-[#f0546d]' : color}`}
           style={{ width: `${percentage}%` }}
-        >
-          <div className='absolute top-0 left-0 right-0 h-[40%] bg-white opacity-30 rounded-t-full'></div>
-        </div>
+        />
       </div>
     </div>
   );
