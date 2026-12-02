@@ -8,19 +8,13 @@ import { usePetSound } from '@/hooks/usePetSound';
 import { Link, usePathname } from '@/i18n/navigation';
 import { feedbacks, isSleeping, stats, unlockedFoodIds } from '@/store/pet.store';
 import { trackAction } from '@/store/progress.store';
-import { isNativeShell, NATIVE_AD_EVENT, NativeAdEventType, requestNativeAd } from '@/utils/helpers/native-bridge.helper';
+import { isNativeShell, NATIVE_AD_EVENT, NO_AD_NOTICE, NativeAdEventType, requestNativeAd } from '@/utils/helpers/native-bridge.helper';
 import { useAtom, useSetAtom } from 'jotai';
 import { ICONS } from '@/assets/images/icons';
 import { ChevronUp } from 'lucide-react';
 import Image, { StaticImageData } from 'next/image';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { PetPickerSheet } from './PetPickerSheet';
-
-/**
- * Shown when the unlock ad does not run. Silence was the old behaviour, and it reads as a
- * dead button - the user tapped 'Watch to unlock' and nothing whatsoever happened.
- */
-const NO_AD_NOTICE = 'No video available right now. Please try again in a moment.';
 
 /** Matches the shell's own worst case: it can spend a few seconds finding an ad to show. */
 const FOOD_AD_TIMEOUT_MS = 10_000;
@@ -144,6 +138,9 @@ export const BottomNav = () => {
       if (foodAdTimeout.current) clearTimeout(foodAdTimeout.current);
     };
   }, [setUnlocked]);
+
+  // Game screens are full-page with their own back button.
+  if (/^\/play\/./.test(pathname)) return null;
 
   const onHome = pathname === '/';
   const onPlay = pathname.startsWith('/play');

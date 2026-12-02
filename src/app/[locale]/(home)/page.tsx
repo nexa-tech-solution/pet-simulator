@@ -38,8 +38,8 @@ export async function generateMetadata(props: Omit<LayoutProps<'/[locale]'>, 'ch
       images: [
         {
           url: `${SITE_URL}/images/logo.png`,
-          width: 1200,
-          height: 630,
+          width: 512,
+          height: 512,
           alt: 'PetPal',
         },
       ],

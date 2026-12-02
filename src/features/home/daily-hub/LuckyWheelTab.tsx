@@ -1,5 +1,6 @@
 'use client';
 
+import { AppCelebration } from '@/components/app-celebration/AppCelebration';
 import { claimSpin, progress } from '@/store/progress.store';
 import { WHEEL_SLICES } from '@/utils/constants/progress.constant';
 import { getLocalDay } from '@/utils/helpers/ad-quota.helper';
@@ -30,6 +31,7 @@ export const LuckyWheelTab = () => {
   const [rotation, setRotation] = useState(0);
   const [spinning, setSpinning] = useState(false);
   const [won, setWon] = useState<number | null>(null);
+  const [celebrating, setCelebrating] = useState(false);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const usedToday = p.lastSpinDay === getLocalDay();
 
@@ -46,6 +48,7 @@ export const LuckyWheelTab = () => {
     timer.current = setTimeout(() => {
       setSpinning(false);
       setWon(WHEEL_SLICES[index].coins);
+      setCelebrating(true);
       claim(WHEEL_SLICES[index].coins);
     }, SPIN_MS);
   };
@@ -99,6 +102,9 @@ export const LuckyWheelTab = () => {
       >
         {spinning ? 'Spinning…' : usedToday ? 'Spun today' : 'Spin!'}
       </button>
+      {celebrating && won !== null && (
+        <AppCelebration title='Lucky spin!' message={`You won ${won} coins`} actionLabel='Continue' onAction={() => setCelebrating(false)} />
+      )}
     </section>
   );
 };

@@ -19,13 +19,19 @@ export const NATIVE_AD_EVENT = 'petshell:ad';
  * Actions allowed to trigger a full-screen ad.
  *
  * `play` is the only unprompted one, and it is capped at once a day. `reward` is the gift
- * button, while `food` unlocks a premium meal - both opt-in, the user having tapped a
+ * button, `food` unlocks a premium meal and `game` unlocks a locked mini-game - all opt-in, the user having tapped a
  * control that says an ad is coming. Feed, Sleep and Chat are absent on purpose: they are
  * the plain, everyday taps, and an ad on those is what makes an app tiring to use.
  *
  * The shell echoes the trigger back, so the web can grant only the matching reward.
  */
-export type AdTriggerType = 'play' | 'reward' | 'food';
+export type AdTriggerType = 'play' | 'reward' | 'food' | 'game';
+
+/**
+ * Shown when an unlock ad does not run. Silence reads as a dead button - the user tapped
+ * 'Watch to unlock' and nothing whatsoever happened.
+ */
+export const NO_AD_NOTICE = 'No video available right now. Please try again in a moment.';
 
 /** Sent web -> native. */
 export type NativeAdRequestType = {

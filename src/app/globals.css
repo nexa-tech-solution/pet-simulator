@@ -283,6 +283,7 @@ body {
   }
 }
 
+/* Rise distance in container units, so bubbles cross the whole field at any size (the field is a size container). */
 @keyframes bubbleRise {
   0% {
     transform: translateY(24px) translateX(0) scale(0.92);
@@ -292,13 +293,13 @@ body {
     opacity: 1;
   }
   50% {
-    transform: translateY(-120px) translateX(8px) scale(1);
+    transform: translateY(-58cqh) translateX(8px) scale(1);
   }
   90% {
     opacity: 1;
   }
   100% {
-    transform: translateY(-275px) translateX(-5px) scale(1.05);
+    transform: translateY(-132cqh) translateX(-5px) scale(1.05);
     opacity: 0;
   }
 }
@@ -332,6 +333,24 @@ body {
 }
 
 /* Whack-a-Mouse: the mallet winds back, smacks down, then settles. */
+@keyframes bowl-catch {
+  0% { transform: scale(1, 1) }
+  35% { transform: scale(1.1, 0.86) }
+  70% { transform: scale(0.96, 1.05) }
+  100% { transform: scale(1, 1) }
+}
+
+@keyframes confetti-fall {
+  0% { opacity: 1; transform: translate(0, 0) rotate(0) }
+  85% { opacity: 1 }
+  100% { opacity: 0; transform: translate(var(--drift), 105vh) rotate(var(--spin)) }
+}
+
+@keyframes celebrate-pop {
+  0% { opacity: 0; transform: scale(0.6) }
+  100% { opacity: 1; transform: scale(1) }
+}
+
 @keyframes hammer-swing {
   0% { transform: rotate(-35deg) }
   45% { transform: rotate(25deg) }

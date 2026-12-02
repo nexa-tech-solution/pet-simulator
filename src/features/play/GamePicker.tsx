@@ -1,16 +1,17 @@
 'use client';
 
-import { GameModal } from '@/features/home/mini-games/GameModal';
-import { GameCategory, GameKind, MINI_GAMES } from '@/features/home/mini-games/game-config';
+import { GameCategory, MiniGameConfig, MINI_GAMES } from '@/features/home/mini-games/game-config';
 import { GameArt } from '@/features/home/mini-games/GameArt';
+import { useAppRouter } from '@/hooks/useAppRouter';
 import { useCurrentPet } from '@/hooks/useCurrentPet';
 import { useHydrated } from '@/hooks/useHydrated';
-import { isSleeping, stats } from '@/store/pet.store';
-import { useAtomValue } from 'jotai';
-import { Moon } from 'lucide-react';
+import { isSleeping, stats, unlockedGameKinds } from '@/store/pet.store';
+import { isNativeShell, NATIVE_AD_EVENT, NativeAdEventType, NO_AD_NOTICE, requestNativeAd } from '@/utils/helpers/native-bridge.helper';
+import { useAtom, useAtomValue } from 'jotai';
+import { Loader2, Lock, Moon } from 'lucide-react';
 import { ICONS } from '@/assets/images/icons';
 import Image from 'next/image';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 const FILTERS: Array<{ id: GameCategory | 'all'; label: string }> = [
   { id: 'all', label: 'All' },
@@ -20,14 +21,83 @@ const FILTERS: Array<{ id: GameCategory | 'all'; label: string }> = [
 ];
 const CATEGORY_LABEL: Record<GameCategory, string> = { action: 'Action', puzzle: 'Puzzle', brain: 'Brain' };
 
+/** Matches the shell's own worst case: it can spend a few seconds finding an ad to show. */
+const GAME_AD_TIMEOUT_MS = 10_000;
+
+/** Dims a locked game's art and says what opens it. */
+const LockBadge = ({ unlocking, large }: { unlocking: boolean; large?: boolean }) => (
+  <span className='absolute inset-0 flex flex-col items-center justify-center gap-1 bg-[#14213a]/45 text-white'>
+    <span className={`flex items-center justify-center rounded-full bg-white/90 text-[#23344d] ${large ? 'h-12 w-12' : 'h-10 w-10'}`}>
+      {unlocking ? <Loader2 size={20} strokeWidth={3} className='animate-spin' /> : <Lock size={20} strokeWidth={2.5} />}
+    </span>
+    <span className='rounded-full bg-[#14213a]/60 px-2 py-0.5 text-xs font-extrabold'>{unlocking ? 'Loading ad…' : 'Watch ad to unlock'}</span>
+  </span>
+);
+
 /** The Play tab: every game as a card with a looping preview. The newest game is featured. */
 export const GamePicker = () => {
-  const { petId, displayName } = useCurrentPet();
+  const { displayName } = useCurrentPet();
+  const router = useAppRouter();
   const { coins } = useAtomValue(stats);
   const sleeping = useAtomValue(isSleeping);
   const hydrated = useHydrated();
   const [filter, setFilter] = useState<GameCategory | 'all'>('all');
-  const [active, setActive] = useState<GameKind | null>(null);
+  const [unlocked, setUnlocked] = useAtom(unlockedGameKinds);
+  // The game whose unlock ad is running, so its card can spin.
+  const [unlocking, setUnlocking] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const adTimeout = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const isLocked = (g: MiniGameConfig) => Boolean(g.adLocked) && !unlocked.includes(g.kind);
+
+  const open = (g: MiniGameConfig) => {
+    if (!isLocked(g)) {
+      router.push(`/play/${g.kind}`);
+      return;
+    }
+    if (unlocking) return;
+    setNotice(null);
+    // Served as a plain website there is no ad to watch, so the game is simply given - same as locked food.
+    if (!isNativeShell()) {
+      setUnlocked((prev) => [...prev, g.kind]);
+      router.push(`/play/${g.kind}`);
+      return;
+    }
+    setUnlocking(g.kind);
+    if (!requestNativeAd('game')) {
+      setUnlocking(null);
+      setNotice(NO_AD_NOTICE);
+      return;
+    }
+    adTimeout.current = setTimeout(() => {
+      setUnlocking(null);
+      setNotice(NO_AD_NOTICE);
+    }, GAME_AD_TIMEOUT_MS);
+  };
+
+  useEffect(() => {
+    if (!unlocking) return;
+    const onAd = (event: Event) => {
+      const detail = (event as CustomEvent<NativeAdEventType>).detail;
+      if (detail?.trigger !== 'game') return;
+      if (adTimeout.current) clearTimeout(adTimeout.current);
+      setUnlocking(null);
+      // Paid for by a confirmed impression only: an ad that never ran leaves the game locked.
+      if (detail.type === 'ad:shown') {
+        setUnlocked((prev) => (prev.includes(unlocking) ? prev : [...prev, unlocking]));
+        router.push(`/play/${unlocking}`);
+      } else setNotice(NO_AD_NOTICE);
+    };
+    window.addEventListener(NATIVE_AD_EVENT, onAd);
+    return () => window.removeEventListener(NATIVE_AD_EVENT, onAd);
+  }, [unlocking, setUnlocked, router]);
+
+  useEffect(
+    () => () => {
+      if (adTimeout.current) clearTimeout(adTimeout.current);
+    },
+    [],
+  );
 
   const games = MINI_GAMES.filter((g) => filter === 'all' || g.category === filter);
   const [featured, ...rest] = games;
@@ -69,17 +139,24 @@ export const GamePicker = () => {
         </p>
       )}
 
+      {notice && (
+        <p role='status' className='clay mt-2 px-4 py-3 font-bold'>
+          {notice}
+        </p>
+      )}
+
       {featured && (
         <button
           type='button'
           disabled={sleeping}
-          onClick={() => setActive(featured.kind)}
+          onClick={() => open(featured)}
           className='clay clay-press mt-3 flex w-full cursor-pointer items-center gap-4 bg-tint-butter! p-3 text-left disabled:cursor-not-allowed disabled:opacity-60 sm:p-4'
         >
           <span
             className={`relative aspect-[4/3] w-[42%] max-w-[220px] shrink-0 overflow-hidden rounded-[18px] after:pointer-events-none after:absolute after:inset-0 after:rounded-[inherit] after:ring-1 after:ring-line after:ring-inset after:content-[''] ${featured.tint}`}
           >
             <GameArt game={featured} sizes='(min-width: 640px) 220px, 42vw' />
+            {hydrated && isLocked(featured) && <LockBadge unlocking={unlocking === featured.kind} large />}
           </span>
           <span className='min-w-0'>
             {featured.isNew && <span className='mb-1 inline-block rounded-lg bg-accent px-2 py-0.5 text-xs font-extrabold text-white'>NEW</span>}
@@ -96,13 +173,14 @@ export const GamePicker = () => {
             key={g.kind}
             type='button'
             disabled={sleeping}
-            onClick={() => setActive(g.kind)}
+            onClick={() => open(g)}
             className='clay clay-press flex cursor-pointer flex-col p-2.5 text-left disabled:cursor-not-allowed disabled:opacity-60'
           >
             <span
               className={`relative aspect-[4/3] w-full overflow-hidden rounded-[16px] after:pointer-events-none after:absolute after:inset-0 after:rounded-[inherit] after:ring-1 after:ring-line after:ring-inset after:content-[''] ${g.tint}`}
             >
               <GameArt game={g} delay={i * 0.7} sizes='(min-width: 1024px) 25vw, (min-width: 640px) 33vw, 50vw' />
+              {hydrated && isLocked(g) && <LockBadge unlocking={unlocking === g.kind} />}
               {g.isNew && <span className='absolute left-2 top-2 rounded-md bg-accent px-1.5 py-0.5 text-[10px] font-extrabold text-white'>NEW</span>}
             </span>
             <b className='mt-2 truncate px-1 text-[17px] leading-tight'>{g.title}</b>
@@ -113,8 +191,6 @@ export const GamePicker = () => {
           </button>
         ))}
       </div>
-
-      {active && <GameModal kind={active} petId={petId} onClose={() => setActive(null)} />}
     </div>
   );
 };

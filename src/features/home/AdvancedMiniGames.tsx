@@ -1,11 +1,11 @@
 'use client';
 
-import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Check, PawPrint, Sparkles, Star } from 'lucide-react';
-import Image from 'next/image';
+import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Check, PawPrint, Shuffle, Sparkles, Star } from 'lucide-react';
+import Image, { StaticImageData } from 'next/image';
 import { useRef, useState } from 'react';
-import { IMAGES } from '@/utils/constants/images';
 import { PETS } from '@/utils/constants/pet.constant';
 import { PET_ENUM } from '@/utils/enums/pet.enum';
+import { MINI_GAMES } from './mini-games/game-config';
 
 type AdvancedGameProps = { onWin: () => void };
 
@@ -14,13 +14,48 @@ const isAdjacent = (a: number, b: number) => {
   return (sameRow && Math.abs(a - b) === 1) || Math.abs(a - b) === 3;
 };
 
+/** Puzzle pictures: every pet's sleeping portrait, then the game cards' clay art. */
+const PUZZLE_PICTURES: Array<{ name: string; src: StaticImageData }> = [
+  ...[...PETS.values()].flatMap((pet) => (pet.sleep?.imageType === 'image' ? [{ name: pet.name, src: pet.sleep.imageUrl as StaticImageData }] : [])),
+  ...MINI_GAMES.map((game) => ({ name: game.title, src: game.art })),
+];
+
+/** Solved board walked through random legal moves, so every shuffle can be solved. */
+const shuffledTiles = (): number[] => {
+  const tiles = [0, 1, 2, 3, 4, 5, 6, 7, 8];
+  let empty = 0;
+  let prev = -1;
+  for (let i = 0; i < 80; i++) {
+    const options = tiles.map((_, index) => index).filter((index) => isAdjacent(index, empty) && index !== prev);
+    const pick = options[Math.floor(Math.random() * options.length)];
+    [tiles[empty], tiles[pick]] = [tiles[pick], tiles[empty]];
+    prev = empty;
+    empty = pick;
+  }
+  return tiles.every((tile, index) => tile === index) ? shuffledTiles() : tiles;
+};
+
 export const SlidingPuzzleGame = ({ onWin, petId }: AdvancedGameProps & { petId: PET_ENUM }) => {
-  const [tiles, setTiles] = useState([0, 3, 2, 4, 1, 5, 6, 7, 8]);
+  const [tiles, setTiles] = useState(shuffledTiles);
   const [moves, setMoves] = useState(0);
   const [isComplete, setIsComplete] = useState(false);
-  const pet = PETS.get(petId);
-  const petImage = pet?.sleep;
-  const imageSource = petImage?.imageType === 'image' ? petImage.imageUrl.src : IMAGES.MOCHI_SLEEP.src;
+  // The first round is your own pet; "New picture" moves through the rest.
+  const [picture, setPicture] = useState(() =>
+    Math.max(
+      0,
+      PUZZLE_PICTURES.findIndex((p) => p.name === PETS.get(petId)?.name),
+    ),
+  );
+  const { name, src } = PUZZLE_PICTURES[picture];
+
+  const newPicture = () => {
+    let next = picture;
+    while (next === picture && PUZZLE_PICTURES.length > 1) next = Math.floor(Math.random() * PUZZLE_PICTURES.length);
+    setPicture(next);
+    setTiles(shuffledTiles());
+    setMoves(0);
+    setIsComplete(false);
+  };
 
   const move = (index: number) => {
     if (isComplete) return;
@@ -39,7 +74,7 @@ export const SlidingPuzzleGame = ({ onWin, petId }: AdvancedGameProps & { petId:
   return (
     <div className='space-y-3'>
       <div className='flex items-center justify-between text-[11px] font-black tracking-[0.1em] text-rose-500'>
-        <span>SLIDE TO REBUILD {pet?.name?.toUpperCase() ?? 'MOCHI'}</span>
+        <span>SLIDE TO REBUILD {name.toUpperCase()}</span>
         <span>{moves} MOVES</span>
       </div>
       <div className='mx-auto grid aspect-square w-full max-w-[300px] grid-cols-3 grid-rows-3 gap-1.5 rounded-xl bg-rose-100 p-1.5 dark:bg-rose-950/40'>
@@ -54,24 +89,35 @@ export const SlidingPuzzleGame = ({ onWin, petId }: AdvancedGameProps & { petId:
           >
             {tile !== 0 && (
               <span
-                className='absolute block bg-contain bg-center bg-no-repeat'
+                className='absolute block bg-white bg-cover bg-center bg-no-repeat'
                 style={{
                   width: '300%',
                   height: '300%',
                   left: `-${(tile % 3) * 100}%`,
                   top: `-${Math.floor(tile / 3) * 100}%`,
-                  backgroundImage: `url(${imageSource})`,
+                  backgroundImage: `url(${src.src})`,
                 }}
               />
             )}
           </button>
         ))}
       </div>
-      {isComplete && (
-        <p className='flex items-center justify-center gap-1.5 text-sm font-black text-emerald-600' role='status'>
-          <Check size={17} /> You win! Puzzle complete.
-        </p>
-      )}
+      <div className='flex items-center justify-center gap-3'>
+        <Image src={src} alt={`Goal: ${name}`} width={56} height={56} className='h-14 w-14 rounded-md bg-white object-cover shadow-sm' />
+        {isComplete ? (
+          <p className='flex items-center gap-1.5 text-sm font-black text-emerald-600' role='status'>
+            <Check size={17} /> Puzzle complete!
+          </p>
+        ) : (
+          <button
+            type='button'
+            onClick={newPicture}
+            className='clay clay-press flex cursor-pointer items-center gap-1.5 rounded-full! px-4 py-2 text-sm font-bold'
+          >
+            <Shuffle size={16} /> New picture
+          </button>
+        )}
+      </div>
     </div>
   );
 };

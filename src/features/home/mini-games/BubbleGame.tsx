@@ -133,7 +133,7 @@ export const BubbleGame = ({ onWin }: { onWin: () => void }) => {
 
   return (
     <div className='space-y-3'>
-      <div className='flex items-center justify-between rounded-lg bg-sky-50 px-3 py-2 dark:bg-sky-950/40'>
+      <div className='flex items-center justify-between bg-sky-50 px-3 py-2 dark:bg-sky-950/40'>
         <span className='text-[10px] font-black tracking-[0.12em] text-slate-500 dark:text-slate-300'>POP THE TARGET</span>
         <span className='flex items-center gap-1.5 text-xs font-black' style={{ color: target.value }}>
           <span className='h-3 w-3 rounded-full bg-current shadow-[0_0_8px_currentColor]' /> {target.label} {popped.length}/{targetCount}
@@ -144,7 +144,7 @@ export const BubbleGame = ({ onWin }: { onWin: () => void }) => {
       )}
       <div
         ref={fieldRef}
-        className='relative mx-auto h-60 max-w-[320px] overflow-hidden rounded-xl bg-linear-to-b from-sky-100 via-cyan-50 to-violet-50 shadow-[inset_0_0_0_1px_rgba(125,211,252,.3)] dark:from-sky-950/70 dark:via-slate-900 dark:to-violet-950/40'
+        className='relative aspect-[3/4] w-full overflow-hidden [container-type:size] bg-linear-to-b from-sky-100 via-cyan-50 to-violet-50 dark:from-sky-950/70 dark:via-slate-900 dark:to-violet-950/40'
       >
         <div aria-hidden='true' className='absolute inset-x-0 bottom-0 h-14 bg-linear-to-t from-white/65 to-transparent dark:from-slate-950/30' />
         <span

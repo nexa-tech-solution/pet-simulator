@@ -8,8 +8,18 @@ import { GameHud, GameOverlay } from './GameShell';
 const TARGET = 15;
 const MAX_MISSES = 3;
 const BOWL_W = 22; // % of field width
+// Field is 4:5, so 1% of width is 0.8% of height. Geometry below is measured off the sprites.
+const BOWL_H = (BOWL_W * (179 / 256)) / 1.25; // % of field height
+const BOWL_BOTTOM = 97;
+/** The bowl's opening, in % of field height: where a falling item drops in. */
+const RIM_Y = BOWL_BOTTOM - BOWL_H * 0.8;
+const MOUTH_HALF = BOWL_W * 0.4;
+const DROP_W = 11; // % of field width, the sprites' w-10 on a ~360px field
+const DROP_H = (DROP_W * (192 / 256)) / 1.25;
+/** How long a caught item takes to sink into the bowl before it is gone. */
+const SINK_S = 0.28;
 
-type Drop = { id: number; x: number; y: number; speed: number; bad: boolean };
+type Drop = { id: number; x: number; y: number; speed: number; bad: boolean; sink?: number };
 
 /** Drag the bowl to catch falling fish; skip the bones. 15 fish wins, 3 misses loses. */
 export const CatchGame = ({ onWin }: { onWin: () => void }) => {
@@ -21,6 +31,8 @@ export const CatchGame = ({ onWin }: { onWin: () => void }) => {
   const fieldRef = useRef<HTMLDivElement>(null);
   const bowlRef = useRef(50);
   const nextId = useRef(0);
+  // Restarts the bowl's bounce (or shake, for a bone) on every catch.
+  const [hit, setHit] = useState<{ id: number; bad: boolean } | null>(null);
 
   useEffect(() => {
     if (status !== 'playing') return;
@@ -38,10 +50,19 @@ export const CatchGame = ({ onWin }: { onWin: () => void }) => {
       const next: Drop[] = [];
       for (const d of drops) {
         const y = d.y + d.speed * dt;
-        // Bowl rim sits at ~86% of the field height.
-        if (y >= 84 && y <= 92 && Math.abs(d.x - bowlRef.current) < BOWL_W / 2 + 3) {
+        if (d.sink !== undefined) {
+          // Caught: it rides the bowl down into it, then is gone.
+          const sink = d.sink + dt;
+          if (sink < SINK_S) next.push({ ...d, y: Math.min(y, RIM_Y + 2), sink });
+          continue;
+        }
+        // Into the bowl when its bottom crosses the rim inside the mouth; outside it, it falls past.
+        const bottom = d.y + DROP_H;
+        if (bottom < RIM_Y && y + DROP_H >= RIM_Y && Math.abs(d.x - bowlRef.current) < MOUTH_HALF) {
           if (d.bad) missed++;
           else got++;
+          setHit({ id: d.id, bad: d.bad });
+          next.push({ ...d, y, speed: d.speed * 0.5, sink: 0 });
           continue;
         }
         if (y > 100) {
@@ -74,6 +95,7 @@ export const CatchGame = ({ onWin }: { onWin: () => void }) => {
   }, [status, onWin]);
 
   const start = () => {
+    setHit(null);
     setDrops([]);
     setCaught(0);
     setMisses(0);
@@ -106,18 +128,50 @@ export const CatchGame = ({ onWin }: { onWin: () => void }) => {
         }}
         className='relative aspect-[4/5] touch-none overflow-hidden rounded-[20px] bg-linear-to-b from-[#bfe3fb] to-[#e6f5ff] outline-none focus-visible:ring-[3px] focus-visible:ring-accent'
       >
-        {drops.map((d) => (
-          <span key={d.id} className='absolute -translate-x-1/2' style={{ left: `${d.x}%`, top: `${d.y}%` }}>
-            <Image src={d.bad ? SPRITES.bone : SPRITES.fish} alt='' width={40} height={40} draggable={false} className='h-auto w-10' />
+        {/* Bowl in two layers with the caught items between them: back half behind, front wall in front, so they drop inside. */}
+        <span
+          className='pointer-events-none absolute -translate-x-1/2'
+          style={{ left: `${bowl}%`, width: `${BOWL_W}%`, bottom: `${100 - BOWL_BOTTOM}%` }}
+        >
+          <span
+            key={hit?.id ?? 'idle'}
+            className={`relative block origin-bottom ${hit ? (hit.bad ? 'animate-[shake_300ms_ease-in-out]' : 'animate-[bowl-catch_280ms_ease-out]') : ''}`}
+          >
+            <Image src={SPRITES.bowl} alt='' draggable={false} className='h-auto w-full' />
+            {drops
+              .filter((d) => d.sink !== undefined)
+              .map((d) => (
+                <Image
+                  key={d.id}
+                  src={d.bad ? SPRITES.bone : SPRITES.fish}
+                  alt=''
+                  draggable={false}
+                  className='absolute h-auto w-1/2 -translate-x-1/2'
+                  style={{
+                    // Pulled toward the bowl's middle as it sinks, shrinking and fading below the rim.
+                    left: `${50 + ((d.x - bowl) * 100 * (1 - (d.sink ?? 0) / SINK_S)) / BOWL_W}%`,
+                    top: `${-35 + ((d.sink ?? 0) / SINK_S) * 55}%`,
+                    opacity: 1 - (d.sink ?? 0) / SINK_S,
+                    transform: `translateX(-50%) scale(${1 - ((d.sink ?? 0) / SINK_S) * 0.3})`,
+                  }}
+                />
+              ))}
+            {/* Front wall: everything below the near edge of the opening. */}
+            <Image src={SPRITES.bowl} alt='' draggable={false} className='absolute inset-0 h-auto w-full [clip-path:inset(28%_0_0_0)]' />
+            {hit && !hit.bad && (
+              <span className='absolute inset-x-0 -top-7 text-center animate-[floatUp_600ms_ease-out_forwards] font-display text-lg font-extrabold text-[#2f9a76]'>
+                +1
+              </span>
+            )}
           </span>
-        ))}
-        <Image
-          src={SPRITES.bowl}
-          alt=''
-          draggable={false}
-          className='pointer-events-none absolute bottom-[3%] h-auto -translate-x-1/2'
-          style={{ left: `${bowl}%`, width: `${BOWL_W}%` }}
-        />
+        </span>
+        {drops
+          .filter((d) => d.sink === undefined)
+          .map((d) => (
+            <span key={d.id} className='absolute -translate-x-1/2' style={{ left: `${d.x}%`, top: `${d.y}%`, width: `${DROP_W}%` }}>
+              <Image src={d.bad ? SPRITES.bone : SPRITES.fish} alt='' width={40} height={40} draggable={false} className='h-auto w-full' />
+            </span>
+          ))}
         {status === 'ready' && (
           <GameOverlay title='Catch the Fish' hint={`Drag the bowl. Catch ${TARGET} fish, dodge the bones.`} action='Start' onAction={start} />
         )}

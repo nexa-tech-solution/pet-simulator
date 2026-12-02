@@ -4,8 +4,11 @@ import HAMMER from '@/assets/images/whack/hammer.webp';
 import HOLE from '@/assets/images/whack/hole.webp';
 import MOUSE_BONK from '@/assets/images/whack/mouse-bonk.webp';
 import MOUSE from '@/assets/images/whack/mouse.webp';
+import { isGameMusicEnabled, soundVolume } from '@/store/settings.store';
+import { WHACK_HIT } from '@/utils/constants/sounds';
+import { useAtomValue } from 'jotai';
 import Image from 'next/image';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { GameHud, GameOverlay } from './GameShell';
 
 const HOLES = 9;
@@ -21,6 +24,9 @@ export const WhackGame = ({ onWin }: { onWin: () => void }) => {
   const [bonk, setBonk] = useState<number | null>(null);
   // Every tap swings the mallet; `id` restarts the animation on repeat taps of one hole.
   const [swing, setSwing] = useState<{ hole: number; id: number } | null>(null);
+  const soundOn = useAtomValue(isGameMusicEnabled);
+  const volume = useAtomValue(soundVolume);
+  const hitSound = useRef<HTMLAudioElement | null>(null);
 
   useEffect(() => {
     if (status !== 'playing') return;
@@ -61,6 +67,12 @@ export const WhackGame = ({ onWin }: { onWin: () => void }) => {
     if (status !== 'playing') return;
     setSwing((prev) => ({ hole, id: (prev?.id ?? 0) + 1 }));
     if (hole !== mouse) return;
+    if (soundOn) {
+      hitSound.current ??= new Audio(WHACK_HIT);
+      hitSound.current.volume = volume;
+      hitSound.current.currentTime = 0;
+      void hitSound.current.play().catch((error) => console.debug('[WhackGame] hit sound skipped:', error));
+    }
     setBonk(hole);
     // The dizzy mouse stays up a moment so the hit reads, then ducks.
     setTimeout(() => setBonk(null), 380);
@@ -76,8 +88,9 @@ export const WhackGame = ({ onWin }: { onWin: () => void }) => {
   return (
     <div>
       <GameHud left={`Hits ${hits}/${TARGET}`} right={`${Math.max(0, timeLeft)}s`} />
-      <div className='relative overflow-hidden rounded-[20px] bg-linear-to-b from-[#c8ecb4] to-[#9fd98c] p-3'>
-        <div className='grid grid-cols-3 gap-x-2 gap-y-1'>
+      <div className='relative rounded-[20px] bg-linear-to-b from-[#c8ecb4] to-[#9fd98c] px-5 pb-8 pt-12'>
+        {/* No overflow clip on the field: the mallet swings out past the top-right of corner holes. */}
+        <div className='grid grid-cols-3 gap-x-3 gap-y-6'>
           {Array.from({ length: HOLES }, (_, hole) => {
             const up = mouse === hole || bonk === hole;
             return (
@@ -89,13 +102,16 @@ export const WhackGame = ({ onWin }: { onWin: () => void }) => {
                 className='relative aspect-square cursor-pointer touch-none'
               >
                 <Image src={HOLE} alt='' className='pointer-events-none absolute inset-x-0 bottom-[6%] h-auto w-full' draggable={false} />
-                {/* Clip box ends at the hole's mouth, so the mouse rises out of it rather than over it. */}
-                <span className='pointer-events-none absolute inset-x-[16%] bottom-[31%] top-0 overflow-hidden'>
+                {/* Clip box ends in an ellipse along the hole's front lip, so the mouse rises out of it with no dark gap below. */}
+                <span
+                  className='pointer-events-none absolute inset-x-[16%] bottom-[24%] top-0 overflow-hidden'
+                  style={{ borderRadius: '0 0 50% 50% / 0 0 17% 17%' }}
+                >
                   <Image
                     src={bonk === hole ? MOUSE_BONK : MOUSE}
                     alt=''
                     draggable={false}
-                    className={`absolute inset-x-0 bottom-0 h-auto w-full transition-transform duration-150 ease-out ${up ? 'translate-y-[8%]' : 'translate-y-[105%]'}`}
+                    className={`absolute inset-x-0 bottom-0 h-auto w-full transition-transform duration-150 ease-out ${up ? 'translate-y-0' : 'translate-y-[105%]'}`}
                   />
                 </span>
                 {swing?.hole === hole && (
