@@ -44,7 +44,7 @@ export type MiniGameConfig = {
   /** Card background behind the animated preview. */
   tint: string;
   isNew?: boolean;
-  /** Free on its first play; every later play shows an ad first. */
+  /** May show an ad before it opens, within the picker's frequency cap. */
   adLocked?: boolean;
   /** Background loop for this game's screen; the shared game track when absent. */
   music?: string;

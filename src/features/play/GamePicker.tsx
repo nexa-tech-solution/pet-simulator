@@ -5,9 +5,9 @@ import { GameArt } from '@/features/home/mini-games/GameArt';
 import { useAppRouter } from '@/hooks/useAppRouter';
 import { useCurrentPet } from '@/hooks/useCurrentPet';
 import { useHydrated } from '@/hooks/useHydrated';
-import { isSleeping, stats, unlockedGameKinds } from '@/store/pet.store';
+import { isSleeping, stats } from '@/store/pet.store';
 import { NATIVE_AD_EVENT, NativeAdEventType, requestNativeAd } from '@/utils/helpers/native-bridge.helper';
-import { useAtom, useAtomValue } from 'jotai';
+import { useAtomValue } from 'jotai';
 import { Loader2, Moon } from 'lucide-react';
 import { ICONS } from '@/assets/images/icons';
 import Image from 'next/image';
@@ -23,6 +23,13 @@ const CATEGORY_LABEL: Record<GameCategory, string> = { action: 'Action', puzzle:
 
 /** Matches the shell's own worst case: it can spend a few seconds finding an ad to show. */
 const GAME_AD_TIMEOUT_MS = 10_000;
+
+// Frequency cap, per app session: an ad needs both enough plays and enough time since the last one.
+const AD_EVERY_PLAYS = 3;
+const AD_COOLDOWN_MS = 3 * 60_000;
+let playsSinceAd = 0;
+// Counts the session start as an ad, so the first minutes are always ad-free.
+let lastAdAt = Date.now();
 
 /** Covers a game's art while the ad before it loads. */
 const AdLoadingBadge = ({ large }: { large?: boolean }) => (
@@ -42,21 +49,21 @@ export const GamePicker = () => {
   const sleeping = useAtomValue(isSleeping);
   const hydrated = useHydrated();
   const [filter, setFilter] = useState<GameCategory | 'all'>('all');
-  // Games already played once: the first play is free, every later one shows an ad first.
-  const [played, setPlayed] = useAtom(unlockedGameKinds);
   // The game whose ad is loading, so its card can spin.
   const [adFor, setAdFor] = useState<string | null>(null);
   const adTimeout = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const open = (g: MiniGameConfig) => {
     if (adFor) return;
-    const firstPlay = !played.includes(g.kind);
-    if (firstPlay) setPlayed((prev) => [...prev, g.kind]);
-    // No ad on the first play, for games without ads, or as a plain website; a failed request just opens the game.
-    if (firstPlay || !g.adLocked || !requestNativeAd('game')) {
+    playsSinceAd += 1;
+    const adDue = g.adLocked && playsSinceAd >= AD_EVERY_PLAYS && Date.now() - lastAdAt >= AD_COOLDOWN_MS;
+    // Not due, or a plain website with no ad to show: the game just opens.
+    if (!adDue || !requestNativeAd('game')) {
       router.push(`/play/${g.kind}`);
       return;
     }
+    playsSinceAd = 0;
+    lastAdAt = Date.now();
     setAdFor(g.kind);
     // The game opens whether or not an ad ran.
     adTimeout.current = setTimeout(() => {

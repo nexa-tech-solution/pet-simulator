@@ -23,10 +23,4 @@ export const customPets = atomWithStorage<CustomPetsType>('customPets', {});
 /** Food IDs unlocked by the user, persisted locally for the progressive food menu. */
 export const unlockedFoodIds = atomWithStorage<string[]>('unlockedFoodIds', []);
 
-/**
- * Ad-locked games the user has unlocked. Read at init so a direct visit to a game page
- * does not see an empty list for one render and bounce an unlocked user back to the picker.
- */
-export const unlockedGameKinds = atomWithStorage<string[]>('unlockedGameKinds', [], undefined, { getOnInit: true });
-
 export const feedbacks = atom<FeedbackType[]>([]);
