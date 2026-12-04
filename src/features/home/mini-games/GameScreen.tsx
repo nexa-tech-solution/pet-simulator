@@ -5,7 +5,7 @@ import { AppClientOnly } from '@/components/app-client-only/AppClientOnly';
 import { useAppRouter } from '@/hooks/useAppRouter';
 import { useCurrentPet } from '@/hooks/useCurrentPet';
 import { usePetSound } from '@/hooks/usePetSound';
-import { feedbacks, stats, unlockedGameKinds } from '@/store/pet.store';
+import { feedbacks, stats } from '@/store/pet.store';
 import { trackAction } from '@/store/progress.store';
 import { isGameMusicEnabled, soundVolume } from '@/store/settings.store';
 import { GAME_MUSIC } from '@/utils/constants/sounds';
@@ -76,14 +76,6 @@ export const GameScreen = ({ kind }: { kind: GameKind }) => {
   const musicRef = useRef<HTMLAudioElement | null>(null);
 
   const goBack = useCallback(() => router.push('/play'), [router]);
-  const unlockedGames = useAtomValue(unlockedGameKinds);
-  const locked = Boolean(game.adLocked) && !unlockedGames.includes(kind);
-
-  // A locked game is opened from the picker's ad; a direct link to it goes back there.
-  useEffect(() => {
-    if (locked) router.replace('/play');
-  }, [locked, router]);
-
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => e.key === 'Escape' && goBack();
     window.addEventListener('keydown', onKeyDown);
@@ -154,7 +146,9 @@ export const GameScreen = ({ kind }: { kind: GameKind }) => {
       {/* The boards size by width, so cap the width by the space left under the header to fit one screen. */}
       <div className='flex flex-1 flex-col items-center justify-center'>
         <div className='w-full max-w-[min(100%,calc((100dvh-190px)*0.8))]'>
-          <AppClientOnly>{locked ? null : <Game key={round} kind={kind} petId={petId} onWin={finish} />}</AppClientOnly>
+          <AppClientOnly>
+            <Game key={round} kind={kind} petId={petId} onWin={finish} />
+          </AppClientOnly>
         </div>
       </div>
       <footer className='mx-auto mt-3 w-full max-w-[min(100%,calc((100dvh-190px)*0.8))]'>

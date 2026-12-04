@@ -44,7 +44,7 @@ export type MiniGameConfig = {
   /** Card background behind the animated preview. */
   tint: string;
   isNew?: boolean;
-  /** Stays locked until the user watches one reward ad; then unlocked for good. */
+  /** Free on its first play; every later play shows an ad first. */
   adLocked?: boolean;
   /** Background loop for this game's screen; the shared game track when absent. */
   music?: string;
